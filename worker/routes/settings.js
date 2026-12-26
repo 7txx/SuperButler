@@ -17,6 +17,7 @@ routes.put('/', async (c) => {
   for (const k of ['title', 'subtitle', 'description', 'language', 'domain']) {
     if (body[k] !== undefined) patch[k] = String(body[k]).trim()
   }
+  if (body.status_public !== undefined) patch.status_public = body.status_public ? '1' : '0'
   if (!patch.title) patch.title = '超级管家'
   await saveSettings(c.env.DB, patch)
   return c.json({ ok: true })

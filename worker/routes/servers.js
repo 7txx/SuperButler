@@ -2,23 +2,12 @@
 
 import { Hono } from 'hono'
 import { runServerChecks } from '../lib/server-check.js'
+import { getServersWithMetrics, getServerHistory } from '../lib/server-metrics.js'
 
 const routes = new Hono()
 
-const OFFLINE_SECONDS = 180
-
 function newToken() {
   return crypto.randomUUID().replace(/-/g, '')
-}
-
-function parseRow(row) {
-  const now = Math.floor(Date.now() / 1000)
-  return {
-    ...row,
-    hidden: !!row.hidden,
-    alert_enabled: !!row.alert_enabled,
-    online: row.last_seen != null && now - Number(row.last_seen) <= OFFLINE_SECONDS
-  }
 }
 
 function readFields(body) {
@@ -43,10 +32,16 @@ function readFields(body) {
 }
 
 routes.get('/', async (c) => {
-  const { results } = await c.env.DB.prepare(
-    'SELECT * FROM servers ORDER BY sort_order ASC, id ASC'
-  ).all()
-  return c.json(results.map(parseRow))
+  return c.json(await getServersWithMetrics(c.env.DB))
+})
+
+// 历史指标曲线
+routes.get('/:id/history', async (c) => {
+  const id = Number(c.req.param('id'))
+  const server = await c.env.DB.prepare('SELECT id, name FROM servers WHERE id=?').bind(id).first()
+  if (!server) return c.json({ error: '服务器不存在' }, 404)
+  const range = String(c.req.query('range') || '24h')
+  return c.json({ server, ...(await getServerHistory(c.env.DB, id, range)) })
 })
 
 // 手动检查一次离线/到期状态（会按需推送告警）

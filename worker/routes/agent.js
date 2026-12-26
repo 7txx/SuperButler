@@ -18,6 +18,14 @@ function clamp(v, min, max) {
   return Math.min(max, Math.max(min, v))
 }
 
+// 三网探测：{delay: ms|null, loss: 0~100|null}
+function parseProbe(obj) {
+  if (!obj || typeof obj !== 'object') return [null, null]
+  const d = obj.delay == null || obj.delay === '' ? null : toNum(obj.delay, 0)
+  const l = obj.loss == null || obj.loss === '' ? null : clamp(toNum(obj.loss, 0), 0, 100)
+  return [d == null ? null : clamp(d, 0, 99999), l]
+}
+
 // POST /api/agent/report
 routes.post('/report', async (c) => {
   const token = String(c.req.header('X-Agent-Token') || '').trim()
@@ -62,12 +70,18 @@ routes.post('/report', async (c) => {
   const tcpConn = body.tcp == null ? null : toInt(body.tcp, 0)
   const udpConn = body.udp == null ? null : toInt(body.udp, 0)
 
+  const ping = body.ping && typeof body.ping === 'object' ? body.ping : {}
+  const [unicomDelay, unicomLoss] = parseProbe(ping.unicom)
+  const [telecomDelay, telecomLoss] = parseProbe(ping.telecom)
+  const [mobileDelay, mobileLoss] = parseProbe(ping.mobile)
+
   await c.env.DB.prepare(
     `INSERT INTO server_metrics
        (server_id, ts, cpu, mem_used, mem_total, swap_used, swap_total,
         disk_used, disk_total, load1, load5, load15, net_rx, net_tx,
-        traffic_up, traffic_down, temp, processes, tcp_conn, udp_conn, uptime_seconds)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
+        traffic_up, traffic_down, temp, processes, tcp_conn, udp_conn, uptime_seconds,
+        ping_unicom, loss_unicom, ping_telecom, loss_telecom, ping_mobile, loss_mobile)
+     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
   )
     .bind(
       server.id,
@@ -90,7 +104,13 @@ routes.post('/report', async (c) => {
       processes,
       tcpConn,
       udpConn,
-      uptime
+      uptime,
+      unicomDelay,
+      unicomLoss,
+      telecomDelay,
+      telecomLoss,
+      mobileDelay,
+      mobileLoss
     )
     .run()
 

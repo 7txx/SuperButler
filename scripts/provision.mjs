@@ -120,7 +120,14 @@ const migrations = [
   `ALTER TABLE subscriptions ADD COLUMN remind_time TEXT NOT NULL DEFAULT '08:00'`,
   `ALTER TABLE subscriptions ADD COLUMN renew_offset_days INTEGER NOT NULL DEFAULT 0`,
   `ALTER TABLE subscriptions ADD COLUMN renew_link TEXT NOT NULL DEFAULT ''`,
-  `UPDATE subscriptions SET type='cycle' WHERE type<>'cycle'`
+  `UPDATE subscriptions SET type='cycle' WHERE type<>'cycle'`,
+  // 三网探针字段（兼容已有数据库）
+  `ALTER TABLE server_metrics ADD COLUMN ping_unicom REAL`,
+  `ALTER TABLE server_metrics ADD COLUMN loss_unicom REAL`,
+  `ALTER TABLE server_metrics ADD COLUMN ping_telecom REAL`,
+  `ALTER TABLE server_metrics ADD COLUMN loss_telecom REAL`,
+  `ALTER TABLE server_metrics ADD COLUMN ping_mobile REAL`,
+  `ALTER TABLE server_metrics ADD COLUMN loss_mobile REAL`
 ]
 for (const sql of migrations) {
   try {

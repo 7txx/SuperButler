@@ -35,7 +35,10 @@
         </router-link>
       </div>
 
-      <router-link to="/admin" class="text-sm text-brand-200/70 hover:text-white">管理</router-link>
+      <div class="flex items-center gap-4">
+        <router-link to="/status" class="text-sm text-brand-200/70 hover:text-white">状态</router-link>
+        <router-link to="/admin" class="text-sm text-brand-200/70 hover:text-white">管理</router-link>
+      </div>
     </header>
 
     <!-- 手机端分类抽屉 -->

@@ -2,7 +2,7 @@
 # ============================================================
 # SuperButler 超级管家 —— Linux 服务器 Agent
 # 采集 CPU / 内存 / Swap / 磁盘 / 负载 / 网络 / 流量 / 温度 /
-# 进程数 / TCP·UDP 连接数 / 运行时长，定时上报到 Worker。
+# 进程数 / TCP·UDP 连接数 / 运行时长 / 三网延迟与丢包，定时上报到 Worker。
 #
 # 安装（root）：
 #   curl -fsSL https://你的域名/agent/sb-agent.sh -o /tmp/sb-agent.sh
@@ -14,7 +14,7 @@
 
 set -u
 
-AGENT_VERSION="1.0.0"
+AGENT_VERSION="1.1.0"
 CONF_FILE="/etc/superbutler-agent.env"
 BIN_PATH="/usr/local/bin/sb-agent.sh"
 SERVICE_NAME="superbutler-agent"
@@ -328,14 +328,62 @@ compute_network() {
   M_MONTH_TX=$_month_tx
 }
 
+# ---------------- 三网延迟与丢包探测 ----------------
+# 探测点为国内三大运营商公共 DNS：电信 202.96.209.5 / 联通 123.123.123.123 / 移动 211.136.20.203
+# 优先 ICMP ping，缺少 ping 命令时回退 python3 TCP:53 计时；失败上报 null
+
+probe_one() {
+  _host="$1"
+  _out=""
+  if command -v ping >/dev/null 2>&1; then
+    _out=$(ping -c 4 -W 1 -q "$_host" 2>/dev/null | awk '
+      /packet loss/ { for (i = 1; i <= NF; i++) if ($i ~ /%$/) { gsub(/%/, "", $i); loss = $i } }
+      /rtt|round-trip/ { split($4, a, "/"); avg = a[2] }
+      END { if (avg != "" && loss != "") printf "%.1f %.1f", avg, loss }
+    ')
+  fi
+  if [ -z "$_out" ] && command -v python3 >/dev/null 2>&1; then
+    _out=$(python3 - "$_host" <<'PY'
+import socket, sys, time
+host = sys.argv[1]
+delays = []
+lost = 0
+for _ in range(3):
+    t0 = time.time()
+    try:
+        s = socket.create_connection((host, 53), timeout=1.5)
+        s.close()
+        delays.append((time.time() - t0) * 1000)
+    except Exception:
+        lost += 1
+if not delays:
+    print('null 100.0')
+else:
+    print('%.1f %.1f' % (sum(delays) / len(delays), 100.0 * lost / 3))
+PY
+)
+  fi
+  [ -n "$_out" ] || _out="null null"
+  set -- $_out
+  printf '{"delay":%s,"loss":%s}' "${1:-null}" "${2:-null}"
+}
+
+probe_ping_json() {
+  printf '"ping":{"telecom":%s,"unicom":%s,"mobile":%s}' \
+    "$(probe_one 202.96.209.5)" \
+    "$(probe_one 123.123.123.123)" \
+    "$(probe_one 211.136.20.203)"
+}
+
 # ---------------- 上报 ----------------
 
 report_once() {
   collect_metrics
   compute_network
+  M_PING_JSON=$(probe_ping_json)
 
   _payload=$(cat <<EOF
-{"agent_version":"$AGENT_VERSION","os":"$M_OS","arch":"$M_ARCH","uptime":$M_UPTIME,"cpu":$M_CPU,"mem":{"used":$M_MEM_USED,"total":$M_MEM_TOTAL},"swap":{"used":$M_SWAP_USED,"total":$M_SWAP_TOTAL},"disk":{"used":$M_DISK_USED,"total":$M_DISK_TOTAL},"load":[$M_LOAD1,$M_LOAD5,$M_LOAD15],"net":{"rx":$M_NET_RX,"tx":$M_NET_TX,"month_rx":$M_MONTH_RX,"month_tx":$M_MONTH_TX},"temp":$M_TEMP,"processes":$M_PROCESSES,"tcp":$M_TCP,"udp":$M_UDP}
+{"agent_version":"$AGENT_VERSION","os":"$M_OS","arch":"$M_ARCH","uptime":$M_UPTIME,"cpu":$M_CPU,"mem":{"used":$M_MEM_USED,"total":$M_MEM_TOTAL},"swap":{"used":$M_SWAP_USED,"total":$M_SWAP_TOTAL},"disk":{"used":$M_DISK_USED,"total":$M_DISK_TOTAL},"load":[$M_LOAD1,$M_LOAD5,$M_LOAD15],"net":{"rx":$M_NET_RX,"tx":$M_NET_TX,"month_rx":$M_MONTH_RX,"month_tx":$M_MONTH_TX},"temp":$M_TEMP,"processes":$M_PROCESSES,"tcp":$M_TCP,"udp":$M_UDP,$M_PING_JSON}
 EOF
 )
 

@@ -173,7 +173,13 @@ CREATE TABLE IF NOT EXISTS server_metrics (
   processes      INTEGER,
   tcp_conn       INTEGER,
   udp_conn       INTEGER,
-  uptime_seconds INTEGER
+  uptime_seconds INTEGER,
+  ping_unicom    REAL,     -- 联通探测延迟 ms
+  loss_unicom    REAL,     -- 联通丢包率 %
+  ping_telecom   REAL,     -- 电信探测延迟 ms
+  loss_telecom   REAL,     -- 电信丢包率 %
+  ping_mobile    REAL,     -- 移动探测延迟 ms
+  loss_mobile    REAL      -- 移动丢包率 %
 );
 
 CREATE INDEX IF NOT EXISTS idx_server_metrics_server_ts ON server_metrics(server_id, ts);

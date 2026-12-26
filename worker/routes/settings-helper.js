@@ -6,7 +6,8 @@ export const SETTING_DEFAULTS = {
   description: '',
   language: 'zh-CN',
   domain: '',
-  logo_version: '0'
+  logo_version: '0',
+  status_public: '1'
 }
 
 export async function getSettings(db) {

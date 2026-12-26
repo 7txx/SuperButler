@@ -77,85 +77,27 @@
         v-loading="loading"
         class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3"
       >
-        <div
+        <ServerMetricCard
           v-for="row in list"
           :key="row.id"
-          class="rounded-xl border border-white/10 bg-white/[0.03] p-4"
+          :row="row"
+          @detail="openHistory"
         >
-          <!-- 卡片头部 -->
-          <div class="flex items-start justify-between gap-2">
-            <div class="flex min-w-0 items-start gap-2">
-              <span class="mt-0.5 text-xl leading-none">{{ flagText(row) }}</span>
-              <div class="min-w-0">
-                <div class="flex min-w-0 items-center gap-2">
-                  <span class="truncate font-medium text-white">{{ row.name }}</span>
-                  <span
-                    class="shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium"
-                    :class="row.online ? 'bg-emerald-500/15 text-emerald-400' : 'bg-white/10 text-brand-200/50'"
-                  >
-                    {{ row.online ? '在线' : '离线' }}
-                  </span>
-                  <span v-if="row.hidden" class="shrink-0 rounded-full bg-white/10 px-2 py-0.5 text-[11px] text-brand-200/50">隐藏</span>
-                </div>
-                <div class="truncate text-xs text-brand-200/40">{{ row.region || '—' }}</div>
-              </div>
-            </div>
-            <div class="flex shrink-0 items-center">
-              <el-button link size="small" title="编辑" @click="openEdit(row)">
-                <el-icon><EditPen /></el-icon>
-              </el-button>
-              <el-button link size="small" title="复制" @click="duplicate(row)">
-                <el-icon><CopyDocument /></el-icon>
-              </el-button>
-              <el-button link size="small" title="安装命令" @click="openInstall(row)">
-                <el-icon><Monitor /></el-icon>
-              </el-button>
-              <el-button link size="small" type="danger" title="删除" @click="remove(row)">
-                <el-icon><Delete /></el-icon>
-              </el-button>
-            </div>
-          </div>
-
-          <!-- IP 地址 -->
-          <div class="mt-3 rounded-lg border border-white/5 bg-ink-800/40 px-3 py-2">
-            <div class="text-[11px] text-brand-200/40">IP 地址</div>
-            <div class="mt-0.5 flex items-center gap-1.5">
-              <span class="truncate text-sm text-white">{{ row.ip || '—' }}</span>
-              <button
-                v-if="row.ip"
-                class="shrink-0 text-brand-200/40 transition hover:text-brand-300"
-                title="复制 IP"
-                @click="copy(row.ip)"
-              >
-                <el-icon class="text-xs"><CopyDocument /></el-icon>
-              </button>
-            </div>
-          </div>
-
-          <!-- 基础信息 -->
-          <div class="mt-2 grid grid-cols-2 gap-2">
-            <div class="rounded-lg border border-white/5 bg-ink-800/40 px-3 py-2">
-              <div class="text-[11px] text-brand-200/40">Agent</div>
-              <div class="mt-0.5 truncate text-sm text-white">{{ row.agent_version || '—' }}</div>
-            </div>
-            <div class="rounded-lg border border-white/5 bg-ink-800/40 px-3 py-2">
-              <div class="text-[11px] text-brand-200/40">系统</div>
-              <div class="mt-0.5 truncate text-sm text-white">{{ systemText(row) }}</div>
-            </div>
-            <div class="rounded-lg border border-white/5 bg-ink-800/40 px-3 py-2">
-              <div class="text-[11px] text-brand-200/40">分组</div>
-              <div class="mt-0.5 truncate text-sm text-white">{{ row.group_name || '—' }}</div>
-            </div>
-            <div class="rounded-lg border border-white/5 bg-ink-800/40 px-3 py-2">
-              <div class="text-[11px] text-brand-200/40">账单</div>
-              <div class="mt-0.5 truncate text-sm text-white">{{ row.bill || '—' }}</div>
-            </div>
-          </div>
-
-          <div class="mt-2 text-[11px] text-brand-200/30">
-            最后上报：{{ lastSeenText(row) }}
-          </div>
-        </div>
+          <template #actions>
+            <el-button link size="small" title="编辑" @click="openEdit(row)">
+              <el-icon><EditPen /></el-icon>
+            </el-button>
+            <el-button link size="small" title="复制" @click="duplicate(row)">
+              <el-icon><CopyDocument /></el-icon>
+            </el-button>
+            <el-button link size="small" title="安装命令" @click="openInstall(row)">
+              <el-icon><Monitor /></el-icon>
+            </el-button>
+            <el-button link size="small" type="danger" title="删除" @click="remove(row)">
+              <el-icon><Delete /></el-icon>
+            </el-button>
+          </template>
+        </ServerMetricCard>
       </div>
 
       <!-- 列表视图 -->
@@ -215,6 +157,37 @@
           </template>
         </el-table-column>
 
+        <el-table-column label="CPU" width="86">
+          <template #default="{ row }">{{ row.metrics ? Number(row.metrics.cpu || 0).toFixed(1) + '%' : '—' }}</template>
+        </el-table-column>
+
+        <el-table-column label="内存" width="140">
+          <template #default="{ row }">
+            {{ row.metrics ? `${fmtSize(row.metrics.mem_used)} / ${fmtSize(row.metrics.mem_total)}` : '—' }}
+          </template>
+        </el-table-column>
+
+        <el-table-column label="硬盘" width="140">
+          <template #default="{ row }">
+            {{ row.metrics ? `${fmtSize(row.metrics.disk_used)} / ${fmtSize(row.metrics.disk_total)}` : '—' }}
+          </template>
+        </el-table-column>
+
+        <el-table-column label="月流量" width="150">
+          <template #default="{ row }">
+            {{ row.metrics ? `↑ ${fmtSize(row.metrics.traffic_up)} ↓ ${fmtSize(row.metrics.traffic_down)}` : '—' }}
+          </template>
+        </el-table-column>
+
+        <el-table-column label="三网延迟" width="190">
+          <template #default="{ row }">
+            <span v-if="hasPing(row)" class="font-mono text-xs">
+              联 {{ pingShort(row.metrics.ping_unicom) }} · 电 {{ pingShort(row.metrics.ping_telecom) }} · 移 {{ pingShort(row.metrics.ping_mobile) }}
+            </span>
+            <span v-else class="text-brand-200/30">—</span>
+          </template>
+        </el-table-column>
+
         <el-table-column label="Agent" width="90">
           <template #default="{ row }">{{ row.agent_version || '—' }}</template>
         </el-table-column>
@@ -235,8 +208,11 @@
           <template #default="{ row }">{{ lastSeenText(row) }}</template>
         </el-table-column>
 
-        <el-table-column label="操作" width="130" fixed="right">
+        <el-table-column label="操作" width="160" fixed="right">
           <template #default="{ row }">
+            <el-button link size="small" title="历史曲线" @click="openHistory(row)">
+              <el-icon><TrendCharts /></el-icon>
+            </el-button>
             <el-button link size="small" title="编辑" @click="openEdit(row)">
               <el-icon><EditPen /></el-icon>
             </el-button>
@@ -347,14 +323,28 @@
         <el-button @click="installDialog = false">关闭</el-button>
       </template>
     </el-dialog>
+
+    <!-- 历史曲线 -->
+    <el-dialog v-model="historyDialog" :title="`历史曲线 · ${historyServer?.name || ''}`" width="720px">
+      <ServerHistoryChart
+        v-if="historyServer"
+        :api-base="`/api/admin/servers/${historyServer.id}/history`"
+        :visible="historyDialog"
+      />
+      <template #footer>
+        <el-button @click="historyDialog = false">关闭</el-button>
+      </template>
+    </el-dialog>
   </el-card>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Search, Refresh, EditPen, CopyDocument, Delete, Monitor, Grid, List } from '@element-plus/icons-vue'
+import { Plus, Search, Refresh, EditPen, CopyDocument, Delete, Monitor, Grid, List, TrendCharts } from '@element-plus/icons-vue'
 import { api } from '../../api.js'
+import ServerMetricCard from '../../components/ServerMetricCard.vue'
+import ServerHistoryChart from '../../components/ServerHistoryChart.vue'
 
 const rawList = ref([])
 const channels = ref([])
@@ -369,6 +359,9 @@ const checking = ref(false)
 const dialog = ref(false)
 const installDialog = ref(false)
 const installInfo = ref(null)
+const historyDialog = ref(false)
+const historyServer = ref(null)
+let refreshTimer = null
 
 const stats = computed(() => ({
   total: rawList.value.length,
@@ -424,29 +417,26 @@ const form = ref(emptyForm())
 
 watch(view, (v) => localStorage.setItem('sb:servers-view', v))
 
-function systemText(row) {
-  return [row.os, row.arch].filter(Boolean).join(' / ') || '—'
+function fmtSize(b) {
+  const n = Number(b) || 0
+  if (n < 1048576) return `${(n / 1024).toFixed(0)}K`
+  if (n < 1073741824) return `${(n / 1048576).toFixed(1)}M`
+  if (n < 1099511627776) return `${(n / 1073741824).toFixed(1)}G`
+  return `${(n / 1099511627776).toFixed(2)}T`
 }
 
-function flagText(row) {
-  const f = String(row.flag || '').trim()
-  if (!f) return '🏳️'
-  if (/^[a-zA-Z]{2}$/.test(f)) {
-    return String.fromCodePoint(
-      ...f
-        .toUpperCase()
-        .split('')
-        .map((c) => 0x1f1e6 + c.charCodeAt(0) - 65)
-    )
-  }
-  return f
+function hasPing(row) {
+  const m = row.metrics || {}
+  return m.ping_unicom != null || m.ping_telecom != null || m.ping_mobile != null
 }
 
-function lastSeenText(row) {
-  if (!row.last_seen) return '从未上报'
-  const d = new Date(Number(row.last_seen) * 1000)
-  const pad = (n) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+function pingShort(v) {
+  return v == null ? '—' : `${Math.round(v)}ms`
+}
+
+function openHistory(row) {
+  historyServer.value = row
+  historyDialog.value = true
 }
 
 async function load() {
@@ -595,5 +585,13 @@ async function copy(text) {
 
 onMounted(async () => {
   await Promise.all([load(), loadChannels()])
+  // 每 60 秒自动刷新最新指标
+  refreshTimer = setInterval(() => {
+    if (!loading.value && !dialog.value && !historyDialog.value) load()
+  }, 60000)
+})
+
+onUnmounted(() => {
+  if (refreshTimer) clearInterval(refreshTimer)
 })
 </script>

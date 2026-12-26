@@ -36,6 +36,10 @@
         <el-form-item label="站点域名">
           <el-input v-model="form.domain" placeholder="留空则自动使用当前访问域名，如 https://example.com" />
         </el-form-item>
+        <el-form-item label="公开状态页">
+          <el-switch v-model="form.status_public" active-text="开启" inactive-text="关闭" />
+          <span class="ml-3 text-xs text-brand-200/45">/status 免登录展示未隐藏的服务器监控</span>
+        </el-form-item>
         <el-form-item>
           <el-button type="primary" @click="save">保存设置</el-button>
         </el-form-item>
@@ -62,7 +66,7 @@ import { Upload, Download, Picture } from '@element-plus/icons-vue'
 import { api } from '../../api.js'
 
 const loading = ref(false)
-const form = ref({ title: '', subtitle: '', description: '', language: 'zh-CN', domain: '' })
+const form = ref({ title: '', subtitle: '', description: '', language: 'zh-CN', domain: '', status_public: true })
 const logoPreview = ref('')
 const fileInput = ref(null)
 const restoreInput = ref(null)
@@ -136,6 +140,7 @@ onMounted(async () => {
   loading.value = true
   try {
     form.value = await api.get('/api/admin/settings')
+    form.value.status_public = form.value.status_public !== '0'
     if (form.value.logo_version !== '0') {
       logoPreview.value = `/api/public/logo?v=${form.value.logo_version}`
     }
