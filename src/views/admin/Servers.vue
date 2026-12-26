@@ -110,7 +110,7 @@
         empty-text="暂无服务器"
         class="server-table"
       >
-        <el-table-column label="服务器" min-width="200">
+        <el-table-column label="服务器" width="220" fixed="left">
           <template #default="{ row }">
             <div class="flex items-center gap-2">
               <span class="text-lg leading-none">{{ flagText(row) }}</span>
@@ -125,12 +125,22 @@
                   </span>
                 </div>
                 <div class="truncate text-[11px] text-brand-200/40">{{ row.region || '—' }}</div>
+                <div v-if="row.ip" class="flex items-center gap-1 text-[11px] text-brand-200/50">
+                  <span class="truncate">{{ row.ip }}</span>
+                  <button
+                    class="shrink-0 text-brand-200/40 transition hover:text-brand-300"
+                    title="复制 IP"
+                    @click="copy(row.ip)"
+                  >
+                    <el-icon class="text-xs"><CopyDocument /></el-icon>
+                  </button>
+                </div>
               </div>
             </div>
           </template>
         </el-table-column>
 
-        <el-table-column label="状态" width="88">
+        <el-table-column label="状态" width="72">
           <template #default="{ row }">
             <span
               class="rounded-full px-2 py-0.5 text-[11px] font-medium"
@@ -138,22 +148,6 @@
             >
               {{ row.online ? '在线' : '离线' }}
             </span>
-          </template>
-        </el-table-column>
-
-        <el-table-column label="IP 地址" min-width="160">
-          <template #default="{ row }">
-            <div class="flex items-center gap-1.5">
-              <span class="truncate">{{ row.ip || '—' }}</span>
-              <button
-                v-if="row.ip"
-                class="shrink-0 text-brand-200/40 transition hover:text-brand-300"
-                title="复制 IP"
-                @click="copy(row.ip)"
-              >
-                <el-icon class="text-xs"><CopyDocument /></el-icon>
-              </button>
-            </div>
           </template>
         </el-table-column>
 
@@ -173,7 +167,7 @@
           </template>
         </el-table-column>
 
-        <el-table-column label="月流量" width="150">
+        <el-table-column label="累计流量" width="150">
           <template #default="{ row }">
             {{ row.metrics ? `↑ ${fmtSize(row.metrics.traffic_up)} ↓ ${fmtSize(row.metrics.traffic_down)}` : '—' }}
           </template>
