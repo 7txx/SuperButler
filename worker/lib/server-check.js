@@ -3,8 +3,9 @@
 
 import { dispatchChannel } from '../notify/index.js'
 import { toDateStr, diffDays } from './dateutil.js'
+import { getOfflineSeconds } from './server-metrics.js'
 
-const OFFLINE_SECONDS = 1800 // 3 个上报周期（10 分钟 × 3）未上报视为离线
+const OFFLINE_SECONDS = 1800 // 默认 3 个上报周期（10 分钟 × 3）未上报视为离线
 const EXPIRY_DAYS = 7
 const EXPIRY_GRACE_DAYS = 3
 const METRIC_RETENTION_DAYS = 30 // 指标历史保留天数
@@ -94,6 +95,7 @@ async function cleanupOldMetrics(env, today) {
 export async function runServerChecks(env) {
   const now = Math.floor(Date.now() / 1000)
   const today = toDateStr()
+  const offlineSeconds = await getOfflineSeconds(env.KV)
   const metricsRemoved = await cleanupOldMetrics(env, today)
   const { results } = await env.DB.prepare('SELECT * FROM servers').all()
 
@@ -113,7 +115,7 @@ export async function runServerChecks(env) {
     const live = latest.get(server.id)
     const lastSeen = latestReady ? (live?.ts ?? null) : server.last_seen
     const hasReported = lastSeen != null
-    const online = hasReported && now - Number(lastSeen) <= OFFLINE_SECONDS
+    const online = hasReported && now - Number(lastSeen) <= offlineSeconds
     if (online) summary.online++
     else if (hasReported) summary.offline++
 
@@ -143,7 +145,7 @@ export async function runServerChecks(env) {
         ['服务器', server.name],
         ['IP', server.ip || '—'],
         ['最后上报', new Date(Number(lastSeen) * 1000).toISOString().replace('T', ' ').slice(0, 19) + ' UTC'],
-        ['状态', '超过 30 分钟未收到 Agent 上报']
+        ['状态', `超过 ${Math.round(offlineSeconds / 60)} 分钟未收到 Agent 上报`]
       ])
     } else if (online && states.has('offline')) {
       states.delete('offline')

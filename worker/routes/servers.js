@@ -2,7 +2,7 @@
 
 import { Hono } from 'hono'
 import { runServerChecks } from '../lib/server-check.js'
-import { getServersWithMetrics, getServerHistory } from '../lib/server-metrics.js'
+import { getServersWithMetrics, getServerHistory, getOfflineSeconds } from '../lib/server-metrics.js'
 
 const routes = new Hono()
 
@@ -32,7 +32,7 @@ function readFields(body) {
 }
 
 routes.get('/', async (c) => {
-  return c.json(await getServersWithMetrics(c.env.DB))
+  return c.json(await getServersWithMetrics(c.env.DB, '', await getOfflineSeconds(c.env.KV)))
 })
 
 // 历史指标曲线

@@ -45,12 +45,22 @@ const RANGE_SECONDS = {
   '30d': 2592000
 }
 
-export function isOnline(row) {
-  const lastSeen = row.last_seen ?? row.metrics?.ts
-  return lastSeen != null && Math.floor(Date.now() / 1000) - Number(lastSeen) <= OFFLINE_SECONDS
+// 离线判定窗口可用 KV 键 server:offline_seconds 覆盖（默认 1800 = 上报间隔 600 × 3）
+export async function getOfflineSeconds(kv) {
+  try {
+    const v = Number(await kv.get('server:offline_seconds'))
+    return Number.isFinite(v) && v >= 600 ? Math.min(86400, Math.round(v)) : OFFLINE_SECONDS
+  } catch {
+    return OFFLINE_SECONDS
+  }
 }
 
-export function parseServerRow(row, metrics = null) {
+export function isOnline(row, offlineSeconds = OFFLINE_SECONDS) {
+  const lastSeen = row.last_seen ?? row.metrics?.ts
+  return lastSeen != null && Math.floor(Date.now() / 1000) - Number(lastSeen) <= offlineSeconds
+}
+
+export function parseServerRow(row, metrics = null, offlineSeconds = OFFLINE_SECONDS) {
   // server_latest 中保存了实时状态字段，合并后前端/公开接口字段保持兼容
   const live = metrics || {}
   const merged = {
@@ -65,7 +75,7 @@ export function parseServerRow(row, metrics = null) {
     alert_enabled: !!row.alert_enabled,
     metrics: metrics || null
   }
-  merged.online = isOnline(merged)
+  merged.online = isOnline(merged, offlineSeconds)
   return merged
 }
 
@@ -89,12 +99,12 @@ export async function getLatestMetricsMap(db) {
   }
 }
 
-export async function getServersWithMetrics(db, where = '') {
+export async function getServersWithMetrics(db, where = '', offlineSeconds = OFFLINE_SECONDS) {
   const [servers, metrics] = await Promise.all([
     db.prepare(`SELECT * FROM servers ${where} ORDER BY sort_order ASC, id ASC`).all(),
     getLatestMetricsMap(db)
   ])
-  return servers.results.map((row) => parseServerRow(row, metrics.get(row.id)))
+  return servers.results.map((row) => parseServerRow(row, metrics.get(row.id), offlineSeconds))
 }
 
 // 历史曲线数据：按时间桶聚合，控制单次返回点数

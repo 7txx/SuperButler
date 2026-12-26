@@ -2,7 +2,7 @@
 
 import { Hono } from 'hono'
 import { getSettings } from './settings-helper.js'
-import { getServersWithMetrics, getServerHistory } from '../lib/server-metrics.js'
+import { getServersWithMetrics, getServerHistory, getOfflineSeconds } from '../lib/server-metrics.js'
 
 const routes = new Hono()
 
@@ -45,7 +45,7 @@ routes.get('/site', async (c) => {
 routes.get('/servers', async (c) => {
   const s = await getSettings(c.env.DB)
   if (s.status_public === '0') return c.json({ enabled: false, servers: [] })
-  const rows = await getServersWithMetrics(c.env.DB, 'WHERE hidden = 0')
+  const rows = await getServersWithMetrics(c.env.DB, 'WHERE hidden = 0', await getOfflineSeconds(c.env.KV))
   return c.json({ enabled: true, servers: rows.map(publicServer) })
 })
 
