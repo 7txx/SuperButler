@@ -14,7 +14,7 @@
 
 set -u
 
-AGENT_VERSION="1.2.0"
+AGENT_VERSION="1.3.0"
 CONF_FILE="/etc/superbutler-agent.env"
 BIN_PATH="/usr/local/bin/sb-agent.sh"
 SERVICE_NAME="superbutler-agent"
@@ -23,7 +23,7 @@ STATE_DIR="/var/lib/superbutler-agent"
 
 SB_URL="${SB_URL:-}"
 SB_TOKEN="${SB_TOKEN:-}"
-SB_INTERVAL="${SB_INTERVAL:-600}"
+SB_INTERVAL="${SB_INTERVAL:-1800}"
 SB_RESET_DAY="${SB_RESET_DAY:-1}"
 
 log() {
@@ -426,7 +426,7 @@ do_run() {
   fi
 
   case "$SB_INTERVAL" in
-    ''|*[!0-9]*) SB_INTERVAL=600 ;;
+    ''|*[!0-9]*) SB_INTERVAL=1800 ;;
   esac
   [ "$SB_INTERVAL" -lt 15 ] && SB_INTERVAL=15
   [ "$SB_INTERVAL" -gt 3600 ] && SB_INTERVAL=3600

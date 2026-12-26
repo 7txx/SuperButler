@@ -5,7 +5,7 @@ import { dispatchChannel } from '../notify/index.js'
 import { toDateStr, diffDays } from './dateutil.js'
 import { getOfflineSeconds } from './server-metrics.js'
 
-const OFFLINE_SECONDS = 1800 // 默认 3 个上报周期（10 分钟 × 3）未上报视为离线
+const OFFLINE_SECONDS = 5400 // 默认 3 个上报周期（30 分钟 × 3）未上报视为离线
 const EXPIRY_DAYS = 7
 const EXPIRY_GRACE_DAYS = 3
 const METRIC_RETENTION_DAYS = 30 // 指标历史保留天数

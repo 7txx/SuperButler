@@ -75,12 +75,12 @@ routes.post('/report', async (c) => {
   const [telecomDelay, telecomLoss] = parseProbe(ping.telecom)
   const [mobileDelay, mobileLoss] = parseProbe(ping.mobile)
 
-  // 默认 10 分钟上报一次，指标历史与上报同频落盘；实时状态写 server_latest（1 行 upsert）。
+  // 默认 30 分钟上报一次，指标历史与上报同频落盘；实时状态写 server_latest（1 行 upsert）。
   // 可用 KV 键 server:report_interval 调整（300~3600 秒），无需改代码重新部署。
   const rawInterval = Number(await c.env.KV.get('server:report_interval'))
   const REPORT_INTERVAL = Number.isFinite(rawInterval) && rawInterval >= 300
     ? Math.min(3600, Math.round(rawInterval))
-    : 600
+    : 1800
   const HISTORY_INTERVAL = REPORT_INTERVAL
 
   const metricValues = [

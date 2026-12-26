@@ -1,6 +1,6 @@
 // 服务器指标公共查询与格式化（管理端 / 公开状态页共用）
 
-export const OFFLINE_SECONDS = 1800
+export const OFFLINE_SECONDS = 5400
 
 // 与 schema.sql 中 server_latest 保持一致，供 Worker 首次请求自动建表
 export const LATEST_TABLE_SQL = `CREATE TABLE IF NOT EXISTS server_latest (
@@ -45,7 +45,7 @@ const RANGE_SECONDS = {
   '30d': 2592000
 }
 
-// 离线判定窗口可用 KV 键 server:offline_seconds 覆盖（默认 1800 = 上报间隔 600 × 3）
+// 离线判定窗口可用 KV 键 server:offline_seconds 覆盖（默认 5400 = 上报间隔 1800 × 3）
 export async function getOfflineSeconds(kv) {
   try {
     const v = Number(await kv.get('server:offline_seconds'))

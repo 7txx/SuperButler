@@ -59,7 +59,7 @@ routes.get('/:id/install', async (c) => {
   const command =
     `curl -fsSL ${origin}/agent/sb-agent.sh -o /tmp/sb-agent.sh && ` +
     `sudo sh /tmp/sb-agent.sh install --url ${origin} --token ${server.agent_token} ` +
-    `--interval 600 --reset-day ${server.traffic_reset_day}`
+    `--interval 1800 --reset-day ${server.traffic_reset_day}`
   return c.json({
     report_url: `${origin}/api/agent/report`,
     script_url: `${origin}/agent/sb-agent.sh`,
