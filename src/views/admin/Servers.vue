@@ -100,128 +100,119 @@
         </ServerMetricCard>
       </div>
 
-      <!-- 列表视图 -->
-      <el-table
-        v-else
-        v-loading="loading"
-        :data="list"
-        row-key="id"
-        size="small"
-        empty-text="暂无服务器"
-        class="server-table"
-      >
-        <el-table-column label="服务器" width="220" fixed="left">
-          <template #default="{ row }">
-            <div class="flex items-center gap-2">
-              <span class="text-lg leading-none">{{ flagText(row) }}</span>
-              <div class="min-w-0">
-                <div class="flex items-center gap-1.5">
-                  <span class="truncate text-white">{{ row.name }}</span>
-                  <span
-                    v-if="row.hidden"
-                    class="shrink-0 rounded-full bg-white/10 px-1.5 py-0.5 text-[10px] text-brand-200/50"
-                  >
-                    隐藏
-                  </span>
-                </div>
-                <div class="truncate text-[11px] text-brand-200/40">{{ row.region || '—' }}</div>
-                <div v-if="row.ip" class="flex items-center gap-1 text-[11px] text-brand-200/50">
-                  <span class="truncate">{{ row.ip }}</span>
-                  <button
-                    class="shrink-0 text-brand-200/40 transition hover:text-brand-300"
-                    title="复制 IP"
-                    @click="copy(row.ip)"
-                  >
-                    <el-icon class="text-xs"><CopyDocument /></el-icon>
-                  </button>
+      <!-- 列表视图：表头与数据行共用同一滚动容器和列宽，避免横向滚动错位 -->
+      <div v-else v-loading="loading" class="server-list-scroll">
+        <div class="server-list-inner">
+          <div class="server-list-row server-list-head">
+            <div
+              v-for="col in LIST_COLS"
+              :key="col.key"
+              :style="colStyle(col)"
+              class="server-list-cell text-xs font-medium text-brand-200/60"
+            >
+              {{ col.label }}
+            </div>
+          </div>
+
+          <div
+            v-for="row in list"
+            :key="row.id"
+            class="server-list-row server-list-data"
+          >
+            <div :style="colStyle('server')" class="server-list-cell">
+              <div class="flex min-w-0 items-center gap-2">
+                <span class="text-lg leading-none">{{ flagText(row) }}</span>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <span class="truncate text-white">{{ row.name }}</span>
+                    <span
+                      v-if="row.hidden"
+                      class="shrink-0 rounded-full bg-white/10 px-1.5 py-0.5 text-[10px] text-brand-200/50"
+                    >
+                      隐藏
+                    </span>
+                  </div>
+                  <div class="truncate text-[11px] text-brand-200/40">{{ row.region || '—' }}</div>
+                  <div v-if="row.ip" class="flex items-center gap-1 text-[11px] text-brand-200/50">
+                    <span class="truncate">{{ row.ip }}</span>
+                    <button
+                      class="shrink-0 text-brand-200/40 transition hover:text-brand-300"
+                      title="复制 IP"
+                      @click="copy(row.ip)"
+                    >
+                      <el-icon class="text-xs"><CopyDocument /></el-icon>
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
-          </template>
-        </el-table-column>
 
-        <el-table-column label="状态" width="72">
-          <template #default="{ row }">
-            <span
-              class="rounded-full px-2 py-0.5 text-[11px] font-medium"
-              :class="row.online ? 'bg-emerald-500/15 text-emerald-400' : 'bg-white/10 text-brand-200/50'"
-            >
-              {{ row.online ? '在线' : '离线' }}
-            </span>
-          </template>
-        </el-table-column>
+            <div :style="colStyle('status')" class="server-list-cell">
+              <span
+                class="rounded-full px-2 py-0.5 text-[11px] font-medium"
+                :class="row.online ? 'bg-emerald-500/15 text-emerald-400' : 'bg-white/10 text-brand-200/50'"
+              >
+                {{ row.online ? '在线' : '离线' }}
+              </span>
+            </div>
 
-        <el-table-column label="CPU" width="86">
-          <template #default="{ row }">{{ row.metrics ? Number(row.metrics.cpu || 0).toFixed(1) + '%' : '—' }}</template>
-        </el-table-column>
+            <div :style="colStyle('cpu')" class="server-list-cell">
+              {{ row.metrics ? Number(row.metrics.cpu || 0).toFixed(1) + '%' : '—' }}
+            </div>
 
-        <el-table-column label="内存" width="140">
-          <template #default="{ row }">
-            {{ row.metrics ? `${fmtSize(row.metrics.mem_used)} / ${fmtSize(row.metrics.mem_total)}` : '—' }}
-          </template>
-        </el-table-column>
+            <div :style="colStyle('mem')" class="server-list-cell">
+              {{ row.metrics ? `${fmtSize(row.metrics.mem_used)} / ${fmtSize(row.metrics.mem_total)}` : '—' }}
+            </div>
 
-        <el-table-column label="硬盘" width="140">
-          <template #default="{ row }">
-            {{ row.metrics ? `${fmtSize(row.metrics.disk_used)} / ${fmtSize(row.metrics.disk_total)}` : '—' }}
-          </template>
-        </el-table-column>
+            <div :style="colStyle('disk')" class="server-list-cell">
+              {{ row.metrics ? `${fmtSize(row.metrics.disk_used)} / ${fmtSize(row.metrics.disk_total)}` : '—' }}
+            </div>
 
-        <el-table-column label="累计流量" width="150">
-          <template #default="{ row }">
-            {{ row.metrics ? `↑ ${fmtSize(row.metrics.traffic_up)} ↓ ${fmtSize(row.metrics.traffic_down)}` : '—' }}
-          </template>
-        </el-table-column>
+            <div :style="colStyle('traffic')" class="server-list-cell">
+              {{ row.metrics ? `↑ ${fmtSize(row.metrics.traffic_up)} ↓ ${fmtSize(row.metrics.traffic_down)}` : '—' }}
+            </div>
 
-        <el-table-column label="三网延迟" width="190">
-          <template #default="{ row }">
-            <span v-if="hasPing(row)" class="font-mono text-xs">
-              联 {{ pingShort(row.metrics.ping_unicom) }} · 电 {{ pingShort(row.metrics.ping_telecom) }} · 移 {{ pingShort(row.metrics.ping_mobile) }}
-            </span>
-            <span v-else class="text-brand-200/30">—</span>
-          </template>
-        </el-table-column>
+            <div :style="colStyle('ping')" class="server-list-cell">
+              <span v-if="hasPing(row)" class="font-mono text-xs">
+                联 {{ pingShort(row.metrics.ping_unicom) }} · 电 {{ pingShort(row.metrics.ping_telecom) }} · 移 {{ pingShort(row.metrics.ping_mobile) }}
+              </span>
+              <span v-else class="text-brand-200/30">—</span>
+            </div>
 
-        <el-table-column label="Agent" width="90">
-          <template #default="{ row }">{{ row.agent_version || '—' }}</template>
-        </el-table-column>
+            <div :style="colStyle('agent')" class="server-list-cell">{{ row.agent_version || '—' }}</div>
 
-        <el-table-column label="系统" min-width="190">
-          <template #default="{ row }">{{ systemText(row) }}</template>
-        </el-table-column>
+            <div :style="colStyle('os')" class="server-list-cell">{{ systemText(row) }}</div>
 
-        <el-table-column label="分组" width="110">
-          <template #default="{ row }">{{ row.group_name || '—' }}</template>
-        </el-table-column>
+            <div :style="colStyle('group')" class="server-list-cell">{{ row.group_name || '—' }}</div>
 
-        <el-table-column label="账单" width="100">
-          <template #default="{ row }">{{ row.bill || '—' }}</template>
-        </el-table-column>
+            <div :style="colStyle('bill')" class="server-list-cell">{{ row.bill || '—' }}</div>
 
-        <el-table-column label="最后上报" width="150">
-          <template #default="{ row }">{{ lastSeenText(row) }}</template>
-        </el-table-column>
+            <div :style="colStyle('last')" class="server-list-cell text-brand-200/60">{{ lastSeenText(row) }}</div>
 
-        <el-table-column label="操作" width="160" fixed="right">
-          <template #default="{ row }">
-            <el-button link size="small" title="历史曲线" @click="openHistory(row)">
-              <el-icon><TrendCharts /></el-icon>
-            </el-button>
-            <el-button link size="small" title="编辑" @click="openEdit(row)">
-              <el-icon><EditPen /></el-icon>
-            </el-button>
-            <el-button link size="small" title="复制" @click="duplicate(row)">
-              <el-icon><CopyDocument /></el-icon>
-            </el-button>
-            <el-button link size="small" title="安装命令" @click="openInstall(row)">
-              <el-icon><Monitor /></el-icon>
-            </el-button>
-            <el-button link size="small" type="danger" title="删除" @click="remove(row)">
-              <el-icon><Delete /></el-icon>
-            </el-button>
-          </template>
-        </el-table-column>
-      </el-table>
+            <div :style="colStyle('actions')" class="server-list-cell">
+              <el-button link size="small" title="历史曲线" @click="openHistory(row)">
+                <el-icon><TrendCharts /></el-icon>
+              </el-button>
+              <el-button link size="small" title="编辑" @click="openEdit(row)">
+                <el-icon><EditPen /></el-icon>
+              </el-button>
+              <el-button link size="small" title="复制" @click="duplicate(row)">
+                <el-icon><CopyDocument /></el-icon>
+              </el-button>
+              <el-button link size="small" title="安装命令" @click="openInstall(row)">
+                <el-icon><Monitor /></el-icon>
+              </el-button>
+              <el-button link size="small" type="danger" title="删除" @click="remove(row)">
+                <el-icon><Delete /></el-icon>
+              </el-button>
+            </div>
+          </div>
+
+          <div v-if="!list.length && !loading" class="py-10 text-center text-sm text-brand-200/40">
+            暂无服务器
+          </div>
+        </div>
+      </div>
 
       <div v-if="view === 'grid' && !loading && !list.length" class="py-12 text-center text-sm text-brand-200/40">
         暂无服务器
@@ -340,6 +331,26 @@ import { api } from '../../api.js'
 import ServerMetricCard from '../../components/ServerMetricCard.vue'
 import ServerHistoryChart from '../../components/ServerHistoryChart.vue'
 
+const LIST_COLS = [
+  { key: 'server', label: '服务器', width: 220 },
+  { key: 'status', label: '状态', width: 72 },
+  { key: 'cpu', label: 'CPU', width: 86 },
+  { key: 'mem', label: '内存', width: 140 },
+  { key: 'disk', label: '硬盘', width: 140 },
+  { key: 'traffic', label: '累计流量', width: 150 },
+  { key: 'ping', label: '三网延迟', width: 190 },
+  { key: 'agent', label: 'Agent', width: 90 },
+  { key: 'os', label: '系统', width: 190 },
+  { key: 'group', label: '分组', width: 110 },
+  { key: 'bill', label: '账单', width: 100 },
+  { key: 'last', label: '最后上报', width: 150 },
+  { key: 'actions', label: '操作', width: 160 }
+]
+const colStyle = (col) => {
+  const w = typeof col === 'string' ? (LIST_COLS.find((c) => c.key === col)?.width || 100) : col.width
+  return { width: `${w}px`, flex: `0 0 ${w}px` }
+}
+
 const rawList = ref([])
 const channels = ref([])
 const q = ref('')
@@ -417,6 +428,31 @@ function fmtSize(b) {
   if (n < 1073741824) return `${(n / 1048576).toFixed(1)}M`
   if (n < 1099511627776) return `${(n / 1073741824).toFixed(1)}G`
   return `${(n / 1099511627776).toFixed(2)}T`
+}
+
+function systemText(row) {
+  return [row.os, row.arch].filter(Boolean).join(' / ') || '—'
+}
+
+function lastSeenText(row) {
+  if (!row.last_seen) return '从未上报'
+  const d = new Date(Number(row.last_seen) * 1000)
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+function flagText(row) {
+  const f = String(row.flag || '').trim()
+  if (!f) return '🏳️'
+  if (/^[a-zA-Z]{2}$/.test(f)) {
+    return String.fromCodePoint(
+      ...f
+        .toUpperCase()
+        .split('')
+        .map((c) => 0x1f1e6 + c.charCodeAt(0) - 65)
+    )
+  }
+  return f
 }
 
 function hasPing(row) {
@@ -589,3 +625,40 @@ onUnmounted(() => {
   if (refreshTimer) clearInterval(refreshTimer)
 })
 </script>
+
+<style scoped>
+.server-list-scroll {
+  overflow-x: auto;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  border-radius: 10px;
+}
+.server-list-inner {
+  min-width: max-content;
+}
+.server-list-row {
+  display: flex;
+  align-items: stretch;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+.server-list-row:last-child {
+  border-bottom: none;
+}
+.server-list-head {
+  background: rgba(255, 255, 255, 0.03);
+}
+.server-list-data {
+  transition: background-color 0.15s ease;
+}
+.server-list-data:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+.server-list-cell {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  padding: 8px 10px;
+  min-height: 46px;
+  overflow: hidden;
+  font-size: 12px;
+}
+</style>
