@@ -615,10 +615,10 @@ async function copy(text) {
 
 onMounted(async () => {
   await Promise.all([load(), loadChannels()])
-  // 每 60 秒自动刷新最新指标
+  // 每 5 分钟自动刷新最新指标（与低频上报配合，减少共享账户读行消耗）
   refreshTimer = setInterval(() => {
     if (!loading.value && !dialog.value && !historyDialog.value) load()
-  }, 60000)
+  }, 300000)
 })
 
 onUnmounted(() => {

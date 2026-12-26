@@ -75,9 +75,13 @@ routes.post('/report', async (c) => {
   const [telecomDelay, telecomLoss] = parseProbe(ping.telecom)
   const [mobileDelay, mobileLoss] = parseProbe(ping.mobile)
 
-  // 指标历史按 5 分钟落盘一次；实时状态写 server_latest（1 行 upsert），
-  // 以免 D1 免费额度被 60s 心跳 + 每日 DELETE 双重计入写行打爆
-  const HISTORY_INTERVAL = 300
+  // 默认 10 分钟上报一次，指标历史与上报同频落盘；实时状态写 server_latest（1 行 upsert）。
+  // 可用 KV 键 server:report_interval 调整（300~3600 秒），无需改代码重新部署。
+  const rawInterval = Number(await c.env.KV.get('server:report_interval'))
+  const REPORT_INTERVAL = Number.isFinite(rawInterval) && rawInterval >= 300
+    ? Math.min(3600, Math.round(rawInterval))
+    : 600
+  const HISTORY_INTERVAL = REPORT_INTERVAL
 
   const metricValues = [
     cpu, memUsed, memTotal, swapUsed, swapTotal,
@@ -148,7 +152,7 @@ routes.post('/report', async (c) => {
       .run()
   }
 
-  return c.json({ ok: true, server: server.name, ts: now })
+  return c.json({ ok: true, server: server.name, ts: now, interval: REPORT_INTERVAL })
 })
 
 export default routes

@@ -152,7 +152,7 @@ onMounted(async () => {
     site.value = { ...site.value, ...s }
   } catch {}
   await load()
-  timer = setInterval(load, 60000)
+  timer = setInterval(load, 300000)
 })
 
 onUnmounted(() => {

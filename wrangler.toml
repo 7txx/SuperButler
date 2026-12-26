@@ -21,9 +21,9 @@ database_id = "<YOUR_DATABASE_ID>"
 binding = "KV"
 id = "<YOUR_KV_NAMESPACE_ID>"
 
-# 定时任务：每 5 分钟触发一次（网站检测每轮执行，订阅检查每轮执行并去重）
+# 定时任务：每 15 分钟触发一次（离线判定窗口为 30 分钟，频率降低以节省共享账户额度）
 [triggers]
-crons = ["*/5 * * * *"]
+crons = ["*/15 * * * *"]
 
 # 如需绑定自定义域名，在 Cloudflare 控制台（Worker → Settings → Domains & Routes）
 # 添加，或在本文件加入下面一段后重新部署（请勿提交个人域名到公开仓库）：

@@ -1,6 +1,6 @@
 // 服务器指标公共查询与格式化（管理端 / 公开状态页共用）
 
-export const OFFLINE_SECONDS = 180
+export const OFFLINE_SECONDS = 1800
 
 // 与 schema.sql 中 server_latest 保持一致，供 Worker 首次请求自动建表
 export const LATEST_TABLE_SQL = `CREATE TABLE IF NOT EXISTS server_latest (

@@ -14,7 +14,7 @@
 
 set -u
 
-AGENT_VERSION="1.1.0"
+AGENT_VERSION="1.2.0"
 CONF_FILE="/etc/superbutler-agent.env"
 BIN_PATH="/usr/local/bin/sb-agent.sh"
 SERVICE_NAME="superbutler-agent"
@@ -23,7 +23,7 @@ STATE_DIR="/var/lib/superbutler-agent"
 
 SB_URL="${SB_URL:-}"
 SB_TOKEN="${SB_TOKEN:-}"
-SB_INTERVAL="${SB_INTERVAL:-60}"
+SB_INTERVAL="${SB_INTERVAL:-600}"
 SB_RESET_DAY="${SB_RESET_DAY:-1}"
 
 log() {
@@ -394,6 +394,21 @@ EOF
     log "上报失败：${_resp:-网络错误}"
     return 1
   }
+
+  # 服务端下发推荐间隔时自动降频（只调大间隔，不覆盖手动设置的更长间隔）
+  _remote_interval=$(printf '%s' "$_resp" | sed -n 's/.*"interval"[[:space:]]*:[[:space:]]*\([0-9][0-9]*\).*/\1/p')
+  case "$_remote_interval" in
+    ''|*[!0-9]*) ;;
+    *)
+      if [ "$_remote_interval" -ge 300 ] && [ "$_remote_interval" -le 3600 ] && [ "$_remote_interval" -gt "$SB_INTERVAL" ]; then
+        log "按服务端建议调整上报间隔：${SB_INTERVAL}s -> ${_remote_interval}s"
+        SB_INTERVAL="$_remote_interval"
+        if [ -r "$CONF_FILE" ] && [ -w "$CONF_FILE" ]; then
+          sed -i "s/^SB_INTERVAL=.*/SB_INTERVAL=\"$SB_INTERVAL\"/" "$CONF_FILE" 2>/dev/null || true
+        fi
+      fi
+      ;;
+  esac
   return 0
 }
 
@@ -411,7 +426,7 @@ do_run() {
   fi
 
   case "$SB_INTERVAL" in
-    ''|*[!0-9]*) SB_INTERVAL=60 ;;
+    ''|*[!0-9]*) SB_INTERVAL=600 ;;
   esac
   [ "$SB_INTERVAL" -lt 15 ] && SB_INTERVAL=15
   [ "$SB_INTERVAL" -gt 3600 ] && SB_INTERVAL=3600
