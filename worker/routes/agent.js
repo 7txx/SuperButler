@@ -75,52 +75,78 @@ routes.post('/report', async (c) => {
   const [telecomDelay, telecomLoss] = parseProbe(ping.telecom)
   const [mobileDelay, mobileLoss] = parseProbe(ping.mobile)
 
-  await c.env.DB.prepare(
-    `INSERT INTO server_metrics
-       (server_id, ts, cpu, mem_used, mem_total, swap_used, swap_total,
-        disk_used, disk_total, load1, load5, load15, net_rx, net_tx,
-        traffic_up, traffic_down, temp, processes, tcp_conn, udp_conn, uptime_seconds,
-        ping_unicom, loss_unicom, ping_telecom, loss_telecom, ping_mobile, loss_mobile)
-     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
-  )
-    .bind(
-      server.id,
-      now,
-      cpu,
-      memUsed,
-      memTotal,
-      swapUsed,
-      swapTotal,
-      diskUsed,
-      diskTotal,
-      load1,
-      load5,
-      load15,
-      netRx,
-      netTx,
-      trafficUp,
-      trafficDown,
-      temp,
-      processes,
-      tcpConn,
-      udpConn,
-      uptime,
-      unicomDelay,
-      unicomLoss,
-      telecomDelay,
-      telecomLoss,
-      mobileDelay,
-      mobileLoss
-    )
-    .run()
+  // 指标历史按 5 分钟落盘一次；实时状态写 server_latest（1 行 upsert），
+  // 以免 D1 免费额度被 60s 心跳 + 每日 DELETE 双重计入写行打爆
+  const HISTORY_INTERVAL = 300
 
-  await c.env.DB.prepare(
-    `UPDATE servers
-        SET status='online', last_seen=?, agent_version=?, os=?, arch=?, uptime_seconds=?
-      WHERE id=?`
-  )
-    .bind(now, agentVersion, os, arch, uptime, server.id)
-    .run()
+  const metricValues = [
+    cpu, memUsed, memTotal, swapUsed, swapTotal,
+    diskUsed, diskTotal, load1, load5, load15,
+    netRx, netTx, trafficUp, trafficDown, temp,
+    processes, tcpConn, udpConn,
+    unicomDelay, unicomLoss, telecomDelay, telecomLoss, mobileDelay, mobileLoss
+  ]
+
+  let prevTs = null
+  let latestReady = true
+  try {
+    const prev = await c.env.DB.prepare('SELECT ts FROM server_latest WHERE server_id=?')
+      .bind(server.id)
+      .first()
+    prevTs = prev?.ts ?? null
+  } catch {
+    latestReady = false
+  }
+
+  if (latestReady) {
+    const latestCols = [
+      'ts', 'status', 'agent_version', 'os', 'arch', 'uptime_seconds',
+      'cpu', 'mem_used', 'mem_total', 'swap_used', 'swap_total',
+      'disk_used', 'disk_total', 'load1', 'load5', 'load15',
+      'net_rx', 'net_tx', 'traffic_up', 'traffic_down', 'temp',
+      'processes', 'tcp_conn', 'udp_conn',
+      'ping_unicom', 'loss_unicom', 'ping_telecom', 'loss_telecom', 'ping_mobile', 'loss_mobile'
+    ]
+    const latestStmt = c.env.DB.prepare(
+      `INSERT INTO server_latest (server_id, ${latestCols.join(', ')}) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ` +
+      `ON CONFLICT(server_id) DO UPDATE SET ${latestCols.map((k) => `${k}=excluded.${k}`).join(', ')}`
+    )
+    await latestStmt.bind(
+      server.id,
+      now, 'online', agentVersion, os, arch, uptime,
+      ...metricValues
+    ).run()
+  } else {
+    // 兼容尚未建 server_latest 的老库
+    await c.env.DB.prepare(
+      `UPDATE servers
+          SET status='online', last_seen=?, agent_version=?, os=?, arch=?, uptime_seconds=?
+        WHERE id=?`
+    )
+      .bind(now, agentVersion, os, arch, uptime, server.id)
+      .run()
+  }
+
+  if (!latestReady || prevTs == null || now - Number(prevTs) >= HISTORY_INTERVAL) {
+    await c.env.DB.prepare(
+      `INSERT INTO server_metrics
+         (server_id, ts, cpu, mem_used, mem_total, swap_used, swap_total,
+          disk_used, disk_total, load1, load5, load15, net_rx, net_tx,
+          traffic_up, traffic_down, temp, processes, tcp_conn, udp_conn, uptime_seconds,
+          ping_unicom, loss_unicom, ping_telecom, loss_telecom, ping_mobile, loss_mobile)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
+    )
+      .bind(
+        server.id,
+        now,
+        cpu, memUsed, memTotal, swapUsed, swapTotal,
+        diskUsed, diskTotal, load1, load5, load15,
+        netRx, netTx, trafficUp, trafficDown, temp,
+        processes, tcpConn, udpConn, uptime,
+        unicomDelay, unicomLoss, telecomDelay, telecomLoss, mobileDelay, mobileLoss
+      )
+      .run()
+  }
 
   return c.json({ ok: true, server: server.name, ts: now })
 })

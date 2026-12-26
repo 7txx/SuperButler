@@ -19,8 +19,20 @@ import settingsRoutes from './routes/settings.js'
 import accountRoutes from './routes/account.js'
 import { runMonitors, runSubscriptions, runServerChecks } from './jobs/cron.js'
 import cronJob from './jobs/cron.js'
+import { LATEST_TABLE_SQL } from './lib/server-metrics.js'
 
 const app = new Hono()
+
+// 懒迁移：D1 免费额度重置后首次请求自动建 server_latest，KV 命中时无额外 D1 开销
+async function ensureLatestTable(env) {
+  try {
+    if (await env.KV.get('server:latest_ready') === '1') return
+    await env.DB.prepare(LATEST_TABLE_SQL).run()
+    await env.KV.put('server:latest_ready', '1')
+  } catch (e) {
+    console.warn('ensureLatestTable skipped:', String(e.message || e).slice(0, 160))
+  }
+}
 
 app.onError((err, c) => {
   console.error('worker error:', err)
@@ -73,6 +85,9 @@ app.route('/api/admin', admin)
 app.all('*', (c) => c.env.ASSETS.fetch(c.req.raw))
 
 export default {
-  fetch: app.fetch,
-  scheduled: cronJob.scheduled
+  fetch: (request, env, ctx) => ensureLatestTable(env).then(() => app.fetch(request, env, ctx)),
+  scheduled: async (event, env, ctx) => {
+    await ensureLatestTable(env)
+    await cronJob.scheduled(event, env, ctx)
+  }
 }

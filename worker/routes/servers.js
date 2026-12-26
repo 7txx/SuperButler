@@ -175,15 +175,28 @@ routes.post('/:id/rotate-token', async (c) => {
   )
     .bind(token, id)
     .run()
+  try {
+    await c.env.DB.prepare('DELETE FROM server_latest WHERE server_id=?').bind(id).run()
+  } catch {
+    // 老库尚未建 server_latest
+  }
   return c.json({ ok: true, token })
 })
 
 routes.delete('/:id', async (c) => {
   const id = Number(c.req.param('id'))
-  await c.env.DB.batch([
-    c.env.DB.prepare('DELETE FROM server_metrics WHERE server_id=?').bind(id),
-    c.env.DB.prepare('DELETE FROM servers WHERE id=?').bind(id)
-  ])
+  try {
+    await c.env.DB.batch([
+      c.env.DB.prepare('DELETE FROM server_latest WHERE server_id=?').bind(id),
+      c.env.DB.prepare('DELETE FROM server_metrics WHERE server_id=?').bind(id),
+      c.env.DB.prepare('DELETE FROM servers WHERE id=?').bind(id)
+    ])
+  } catch {
+    await c.env.DB.batch([
+      c.env.DB.prepare('DELETE FROM server_metrics WHERE server_id=?').bind(id),
+      c.env.DB.prepare('DELETE FROM servers WHERE id=?').bind(id)
+    ])
+  }
   return c.json({ ok: true })
 })
 

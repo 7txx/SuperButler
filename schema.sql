@@ -187,6 +187,42 @@ CREATE INDEX IF NOT EXISTS idx_server_metrics_server_ts ON server_metrics(server
 -- 供按时间清理历史指标使用
 CREATE INDEX IF NOT EXISTS idx_server_metrics_ts ON server_metrics(ts);
 
+-- 每台服务器最新状态与指标（1 行/台，替代全表 GROUP BY 与每次 UPDATE servers）
+-- 目的：把读取行固定为 O(服务器数)，把每次上报写入压到 1 行
+CREATE TABLE IF NOT EXISTS server_latest (
+  server_id      INTEGER PRIMARY KEY,
+  ts             INTEGER NOT NULL,
+  status         TEXT NOT NULL DEFAULT 'online',
+  agent_version  TEXT NOT NULL DEFAULT '',
+  os             TEXT NOT NULL DEFAULT '',
+  arch           TEXT NOT NULL DEFAULT '',
+  uptime_seconds INTEGER,
+  cpu            REAL,
+  mem_used       INTEGER,
+  mem_total      INTEGER,
+  swap_used      INTEGER,
+  swap_total     INTEGER,
+  disk_used      INTEGER,
+  disk_total     INTEGER,
+  load1          REAL,
+  load5          REAL,
+  load15         REAL,
+  net_rx         INTEGER,
+  net_tx         INTEGER,
+  traffic_up     INTEGER,
+  traffic_down   INTEGER,
+  temp           REAL,
+  processes      INTEGER,
+  tcp_conn       INTEGER,
+  udp_conn       INTEGER,
+  ping_unicom    REAL,
+  loss_unicom    REAL,
+  ping_telecom   REAL,
+  loss_telecom   REAL,
+  ping_mobile    REAL,
+  loss_mobile    REAL
+);
+
 -- ============================================================
 -- 默认数据（仅首次初始化时写入）
 -- ============================================================

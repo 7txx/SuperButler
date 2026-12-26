@@ -2,6 +2,41 @@
 
 export const OFFLINE_SECONDS = 180
 
+// 与 schema.sql 中 server_latest 保持一致，供 Worker 首次请求自动建表
+export const LATEST_TABLE_SQL = `CREATE TABLE IF NOT EXISTS server_latest (
+  server_id      INTEGER PRIMARY KEY,
+  ts             INTEGER NOT NULL,
+  status         TEXT NOT NULL DEFAULT 'online',
+  agent_version  TEXT NOT NULL DEFAULT '',
+  os             TEXT NOT NULL DEFAULT '',
+  arch           TEXT NOT NULL DEFAULT '',
+  uptime_seconds INTEGER,
+  cpu            REAL,
+  mem_used       INTEGER,
+  mem_total      INTEGER,
+  swap_used      INTEGER,
+  swap_total     INTEGER,
+  disk_used      INTEGER,
+  disk_total     INTEGER,
+  load1          REAL,
+  load5          REAL,
+  load15         REAL,
+  net_rx         INTEGER,
+  net_tx         INTEGER,
+  traffic_up     INTEGER,
+  traffic_down   INTEGER,
+  temp           REAL,
+  processes      INTEGER,
+  tcp_conn       INTEGER,
+  udp_conn       INTEGER,
+  ping_unicom    REAL,
+  loss_unicom    REAL,
+  ping_telecom   REAL,
+  loss_telecom   REAL,
+  ping_mobile    REAL,
+  loss_mobile    REAL
+)`
+
 const RANGE_SECONDS = {
   '1h': 3600,
   '6h': 21600,
@@ -11,29 +46,47 @@ const RANGE_SECONDS = {
 }
 
 export function isOnline(row) {
-  return row.last_seen != null && Math.floor(Date.now() / 1000) - Number(row.last_seen) <= OFFLINE_SECONDS
+  const lastSeen = row.last_seen ?? row.metrics?.ts
+  return lastSeen != null && Math.floor(Date.now() / 1000) - Number(lastSeen) <= OFFLINE_SECONDS
 }
 
 export function parseServerRow(row, metrics = null) {
-  return {
+  // server_latest 中保存了实时状态字段，合并后前端/公开接口字段保持兼容
+  const live = metrics || {}
+  const merged = {
     ...row,
+    last_seen: live.ts ?? row.last_seen ?? null,
+    status: live.status ?? row.status,
+    agent_version: live.agent_version ?? row.agent_version,
+    os: live.os ?? row.os,
+    arch: live.arch ?? row.arch,
+    uptime_seconds: live.uptime_seconds ?? row.uptime_seconds,
     hidden: !!row.hidden,
     alert_enabled: !!row.alert_enabled,
-    online: isOnline(row),
     metrics: metrics || null
   }
+  merged.online = isOnline(merged)
+  return merged
 }
 
-// 每台服务器取最新一条指标（按最大 id，避免同一秒重复上报导致重复行）
+// 每台服务器取最新一条指标：优先读 server_latest（O(服务器数)），
+// 老库尚未建表时回退到历史表聚合，避免部署/迁移顺序导致报错
 export async function getLatestMetricsMap(db) {
-  const { results } = await db.prepare(
-    `SELECT m.* FROM server_metrics m
-     JOIN (SELECT server_id, MAX(id) AS id FROM server_metrics GROUP BY server_id) x
-       ON x.id = m.id`
-  ).all()
-  const map = new Map()
-  for (const r of results) map.set(r.server_id, r)
-  return map
+  try {
+    const { results } = await db.prepare('SELECT * FROM server_latest').all()
+    const map = new Map()
+    for (const r of results) map.set(r.server_id, r)
+    return map
+  } catch {
+    const { results } = await db.prepare(
+      `SELECT m.* FROM server_metrics m
+       JOIN (SELECT server_id, MAX(id) AS id FROM server_metrics GROUP BY server_id) x
+         ON x.id = m.id`
+    ).all()
+    const map = new Map()
+    for (const r of results) map.set(r.server_id, r)
+    return map
+  }
 }
 
 export async function getServersWithMetrics(db, where = '') {

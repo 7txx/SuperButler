@@ -96,16 +96,34 @@ export async function runServerChecks(env) {
   const today = toDateStr()
   const metricsRemoved = await cleanupOldMetrics(env, today)
   const { results } = await env.DB.prepare('SELECT * FROM servers').all()
+
+  // 实时状态优先读 server_latest（O(服务器数)），老库尚未建表时回退 servers
+  const latest = new Map()
+  let latestReady = true
+  try {
+    const { results: rows } = await env.DB.prepare('SELECT server_id, ts, status FROM server_latest').all()
+    for (const r of rows) latest.set(r.server_id, r)
+  } catch {
+    latestReady = false
+  }
+
   const summary = { checked: results.length, online: 0, offline: 0, alerts: 0, metricsRemoved }
 
   for (const server of results) {
-    const hasReported = server.last_seen != null
-    const online = hasReported && now - Number(server.last_seen) <= OFFLINE_SECONDS
+    const live = latest.get(server.id)
+    const lastSeen = latestReady ? (live?.ts ?? null) : server.last_seen
+    const hasReported = lastSeen != null
+    const online = hasReported && now - Number(lastSeen) <= OFFLINE_SECONDS
     if (online) summary.online++
     else if (hasReported) summary.offline++
 
     const newStatus = online ? 'online' : 'offline'
-    if (server.status !== newStatus) {
+    if (latestReady) {
+      if (live && live.status !== newStatus) {
+        await env.DB.prepare('UPDATE server_latest SET status=? WHERE server_id=?')
+          .bind(newStatus, server.id).run()
+      }
+    } else if (server.status !== newStatus) {
       await env.DB.prepare('UPDATE servers SET status=? WHERE id=?').bind(newStatus, server.id).run()
     }
 
@@ -124,7 +142,7 @@ export async function runServerChecks(env) {
       sent += await sendAlert(env, server, `【服务器离线】${server.name}`, [
         ['服务器', server.name],
         ['IP', server.ip || '—'],
-        ['最后上报', new Date(Number(server.last_seen) * 1000).toISOString().replace('T', ' ').slice(0, 19) + ' UTC'],
+        ['最后上报', new Date(Number(lastSeen) * 1000).toISOString().replace('T', ' ').slice(0, 19) + ' UTC'],
         ['状态', '超过 3 分钟未收到 Agent 上报']
       ])
     } else if (online && states.has('offline')) {
