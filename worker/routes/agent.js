@@ -91,13 +91,16 @@ routes.post('/report', async (c) => {
     unicomDelay, unicomLoss, telecomDelay, telecomLoss, mobileDelay, mobileLoss
   ]
 
-  let prevTs = null
+  // 上次历史落盘时间必须读 server_metrics 自身：server_latest.ts 每次上报都会刷新，
+  // 不能用来判断历史节流，否则上报间隔 < HISTORY_INTERVAL 时历史会永久停更。
+  // 走 idx_server_metrics_server_ts(server_id, ts) 索引，只读 1 行。
+  let lastMetricTs = null
   let latestReady = true
   try {
-    const prev = await c.env.DB.prepare('SELECT ts FROM server_latest WHERE server_id=?')
+    const prev = await c.env.DB.prepare('SELECT MAX(ts) AS ts FROM server_metrics WHERE server_id=?')
       .bind(server.id)
       .first()
-    prevTs = prev?.ts ?? null
+    lastMetricTs = prev?.ts ?? null
   } catch {
     latestReady = false
   }
@@ -131,7 +134,7 @@ routes.post('/report', async (c) => {
       .run()
   }
 
-  if (!latestReady || prevTs == null || now - Number(prevTs) >= HISTORY_INTERVAL) {
+  if (!latestReady || lastMetricTs == null || now - Number(lastMetricTs) >= HISTORY_INTERVAL) {
     await c.env.DB.prepare(
       `INSERT INTO server_metrics
          (server_id, ts, cpu, mem_used, mem_total, swap_used, swap_total,
